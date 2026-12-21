@@ -5,6 +5,12 @@ pre-1.0, so minor versions may change behaviour.
 
 ## [Unreleased]
 
+### Fixed
+- **Hugging Face Space crashed on a cold start** ("Cannot find empty port in range: 7860-7860").
+  Gradio gives its server 5 seconds to start and uvicorn counts the lifespan in them; seeding the
+  sample corpus with the bge-small embedder takes longer on a fresh container. The Space now runs
+  the startup before `launch()`, so the server starts at once.
+
 ### Security
 - **Index mutation needs an admin key.** `/ingest`, `/ingest/upload`, `/ingest/sample` and `/reset`
   share one guard: with `ADMIN_KEY` set they require it in `X-Admin-Key` (401 otherwise, failed

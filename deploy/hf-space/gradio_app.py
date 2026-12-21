@@ -231,11 +231,29 @@ with gr.Blocks(title="Lumen RAG") as demo:
     eval_btn.click(run_eval, inputs=eval_k, outputs=eval_box)
 
 
-if __name__ == "__main__":
+async def _startup() -> None:
+    # The API's startup (load the saved index, or seed the sample corpus) has no
+    # shutdown half, so entering and leaving it once here runs all of it.
+    async with _api.lifespan(_api.app):
+        pass
+
+
+def main() -> None:
+    # Gradio gives its server 5 seconds to start, and uvicorn counts the lifespan in
+    # those 5 seconds. On a cold Space the startup downloads the embedder and embeds
+    # the sample corpus, which takes longer, so launch() gave up with "Cannot find
+    # empty port in range: 7860-7860". Run the startup first; the server then has
+    # nothing slow left to do before it listens.
+    asyncio.run(_startup())
     demo.launch(
         # Routes passed to the FastAPI constructor are matched before the ones
         # Gradio adds, so / redirects to the demo UI instead of Gradio's page.
-        app_kwargs={"routes": list(_api.app.routes), "lifespan": _api.lifespan},
+        # No lifespan: _startup() above has already run it.
+        app_kwargs={"routes": list(_api.app.routes)},
         # SSR puts a Node server in front that owns /; keep Python serving it.
         ssr_mode=False,
     )
+
+
+if __name__ == "__main__":
+    main()
